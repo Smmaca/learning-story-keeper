@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning Story Keeper</title>
+<style>
+:root{--page:#e8f1f2;--surface:#fff;--ink:#1d2f35;--soft:#506469;--line:#c9d9dc;--teal:#0b6b7f;--teal-dark:#084f5e;--sun:#ffd35c;--bad:#a3281c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:48px 20px 80px}
+h1{font-size:clamp(30px,5vw,42px);line-height:1.1;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font-size:24px;line-height:1.2;margin:40px 0 12px}
+p{margin:0 0 14px;max-width:62ch}
+.soft{color:var(--soft)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.pick{background:var(--surface);border:2px dashed var(--teal);border-radius:12px;padding:28px;margin:28px 0 14px}
+.pick.over{background:#fff8e2}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,label.button{font-family:inherit;font-size:17px;font-weight:600;line-height:1.2;border-radius:8px;border:1px solid var(--teal);background:none;color:var(--teal-dark);padding:12px 16px;cursor:pointer;min-height:44px}
+.main{background:var(--teal)!important;color:#fff!important}
+.main:hover{background:var(--teal-dark)!important}
+button:disabled{opacity:.55;cursor:default}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+input[type=file]:focus-visible+label{outline:3px solid var(--ink);outline-offset:2px}
+.field{display:block;margin-bottom:14px;font-weight:600}
+.field input{display:block;width:100%;font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--soft);border-radius:8px;margin-top:4px;background:#fff;color:inherit}
+.stories{list-style:none;margin:12px 0 0;padding:0;background:var(--surface);border-radius:12px;max-height:460px;overflow:auto;border:1px solid var(--line)}
+.stories label,.check{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.stories label{padding:10px 14px;border-bottom:1px solid var(--line)}
+.stories li:last-child label{border:0}
+input[type=checkbox]{width:20px;height:20px;margin:3px 0 0;accent-color:var(--teal);flex:none}
+.stories b{display:block;font-weight:600;overflow-wrap:anywhere}
+.stories small{color:var(--soft);font-size:15px}
+.small button{padding:8px 12px;font-size:15px;min-height:40px}
+.go{margin-top:28px}
+.error{color:var(--bad);font-weight:600}
+progress{width:100%;height:14px;accent-color:var(--teal);margin-top:14px}
+.done{background:var(--surface);border-radius:12px;padding:22px;margin-top:24px}
+.done h2{margin-top:0}
+.done p:last-child{margin:0}
+[hidden]{display:none!important}
+.done a{display:inline-block;background:var(--teal);color:#fff;font-weight:600;text-decoration:none;padding:14px 18px;border-radius:8px}
+.done a:hover{background:var(--teal-dark)}
+</style>
+</head>
+<body>
+<main>
+<h1>Turn an Educa export into a website</h1>
+<p>Get a page for every learning story and a main page to browse them, to open on your computer or put on your own website.</p>
+<p class="soft">Everything happens on this computer. Your photos and stories aren’t uploaded anywhere.</p>
+
+<div class="pick" id="drop">
+<p>Choose the zip file Educa gave you, or drop it here. If your computer has already unzipped it, choose the folder instead.</p>
+<div class="row">
+<input type="file" id="zip" accept=".zip,application/zip"><label class="button main" for="zip">Choose the zip</label>
+<input type="file" id="folder" webkitdirectory><label class="button" for="folder">Choose a folder</label>
+</div>
+</div>
+<p id="status" role="status"></p>
+
+<form id="options" hidden>
+<h2>Name the site</h2>
+<label class="field">Title<input id="title" required maxlength="100"></label>
+<label class="field">Daycare or kindergarten (optional)<input id="place" maxlength="100"></label>
+<label class="check"><input type="checkbox" id="fonts" checked><span>Show the teachers’ own fonts<br><small class="soft">The pages load them from Google Fonts. Without this, posts use a plain font.</small></span></label>
+
+<h2>Choose the stories</h2>
+<div class="row small">
+<button type="button" id="all">Tick all</button>
+<button type="button" id="notices">Untick notices</button>
+<button type="button" id="none">Untick all</button>
+</div>
+<ul class="stories" id="list"></ul>
+<p class="go"><button class="main" id="make">Make the website</button></p>
+<progress id="bar" hidden></progress>
+</form>
+
+<section class="done" id="done" hidden tabindex="-1">
+<h2>Your website is ready</h2>
+<p id="summary"></p>
+<p><a class="button" id="save"></a></p>
+<p>Unzip it, then open <b>index.html</b> inside the folder.</p>
+<p>The photos probably show other people’s children too. If you put the site online, keep it behind a password.</p>
+</section>
+</main>
+<script>// Turns an Educa export into a static site. No dependencies, nothing leaves the computer.
+// Used by the page (index.html) and by the tests in Node.
+const Builder = (() => {
+  const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  // Fonts Educa's editor offers. Loaded from Google Fonts only on pages that use them.
+  const FONTS = { 'Kalam': 'Kalam:wght@400;700', 'Bubblegum Sans': 'Bubblegum+Sans', 'Happy Monkey': 'Happy+Monkey',
+    'Comic Neue': 'Comic+Neue:wght@400;700', 'Courgette': 'Courgette', 'Chewy': 'Chewy', 'Open Sans': 'Open+Sans:wght@400;700',
+    'Poppins': 'Poppins:wght@400;700' };
+  const SITE_FONT = 'Bricolage+Grotesque:wght@400;600;700';
+
+  // ---------- text helpers ----------
+  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—', hellip: '…' };
+  const unesc = s => s.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (m, e) => {
+    if (e[0] !== '#') return NAMED[e] ?? m;
+    const n = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1);
+    return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
+  });
+  const tidy = s => s.split(/\s+/).filter(Boolean).join(' ');
+  const plain = html => tidy(unesc(html.replace(/<(?:\/p|\/h\d|\/li|br)[^>]*>/gi, ' ').replace(/<[^>]+>/g, '')));
+  const plural = (n, one, many = one + 's') => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
+  const possessive = n => n + (/s$/i.test(n) ? '’' : '’s');
+  const pad = n => String(n).padStart(2, '0');
+  const slugify = s => s.replace(/['’]/g, '').normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const longDate = d => `${d.d} ${MONTHS[d.m - 1]} ${d.y}`;
+  const ext = p => (/\.([a-z0-9]{1,5})$/i.exec(p)?.[1] || 'bin').toLowerCase().replace('jpeg', 'jpg');
+
+  // ---------- reading the export ----------
+  // Educa writes 23/12/2026 in New Zealand and 12/23/2026 in the US. Decide from the whole file.
+  const STAMP = /(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?)?/i;
+  function monthFirst(stamps) {
+    const p = stamps.map(s => STAMP.exec(s)).filter(Boolean);
+    return !p.some(m => +m[1] > 12) && p.some(m => +m[2] > 12);
+  }
+  function readDate(s, us) {
+    const m = STAMP.exec(s);
+    if (!m) throw new Error(`Couldn’t read the date “${s}” in this export.`);
+    let h = +(m[4] || 0);
+    if (m[7]) h = h % 12 + (/p/i.test(m[7]) ? 12 : 0);
+    const [d, mo] = us ? [+m[2], +m[1]] : [+m[1], +m[2]];
+    return { y: +m[3], m: mo, d, sort: `${m[3]}-${pad(mo)}-${pad(d)} ${pad(h)}:${m[5] || '00'}:${m[6] || '00'}` };
+  }
+
+  // Posts keep their own markup. Only things that could run code or load other pages are dropped.
+  const clean = html => html.replace(/<\!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style|iframe|object|embed|form|svg)\b[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<\/?(?:script|style|iframe|object|embed|form|svg|link|meta|base)\b[^>]*>/gi, '')
+    .replace(/<[a-z][^>]*>/gi, t => t.replace(/[\s/]on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/(href|src)\s*=\s*(["']?)\s*(?:javascript|vbscript|data:text)[^"'>\s]*\2/gi, ''));
+
+  function parse(html) {
+    const parts = html.split('<div class="export-message">').slice(1);
+    if (!parts.length) throw new Error('This doesn’t look like an Educa learning story export.');
+    const raw = parts.map(p => {
+      const body0 = p.slice(p.indexOf('</span>') + 7).split('<div class="storysplitterimg">')[0];
+      const [body, ...com] = body0.split('<div class="commentcontainer">');
+      const made = /Created on:\s*<b>([\s\S]*?)<\/b>\s*by\s*<b>([\s\S]*?)<\/b>/.exec(p);
+      if (!made) throw new Error('One of the stories has no date, so this export can’t be read.');
+      return { title: plain(/<h2>([\s\S]*?)<\/h2>/.exec(p)?.[1] || '') || 'Untitled', stamp: made[1], by: plain(made[2]), body: clean(body),
+        com: [...com.join('').matchAll(/<div class="comment">([\s\S]*?)Written By ([\s\S]*?) (\d+\/\d+\/\d+[ \d:]*(?:[ap]m)?)/gi)] };
+    });
+    const us = monthFirst(raw.flatMap(r => [r.stamp, ...r.com.map(c => c[3])]));
+    const child = plain(/<h1>([\s\S]*?)<\/h1>/.exec(html)?.[1] || '').replace(/\s*['’]s?\s+Learning Stor(?:y|ies)$/i, '');
+    const first = child.split(' ')[0] || '';
+    const named = first && new RegExp(`(^|[^\\p{L}])${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^\\p{L}])`, 'iu');
+    const used = new Set();
+    const stories = raw.map(r => {
+      const date = readDate(r.stamp, us);
+      const photos = [...r.body.matchAll(/<img\b[^>]*?\ssrc\s*=\s*"([^"]*)"/gi)].length;
+      const base = `${date.sort.slice(0, 10)}-${slugify(r.title)}`.replace(/-$/, '').slice(0, 90);
+      let slug = base; for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
+      used.add(slug);
+      return { title: r.title, by: r.by, body: r.body, date, slug, photos,
+        kind: named && named.test(r.title) ? 'child' : photos < 2 ? 'notice' : 'group',
+        comments: r.com.map(c => ({ text: plain(c[1]), who: plain(c[2]), date: readDate(c[3], us) })) };
+    }).sort((a, b) => a.date.sort < b.date.sort ? 1 : a.date.sort > b.date.sort ? -1 : 0);
+    return { child, first, stories };
+  }
+
+  // Finds the exported page among the files: { path -> { blob(): Promise<Blob>, crc? } }
+  async function open(files) {
+    const pages = [...files.keys()].filter(p => /\.html?$/i.test(p) && !/(^|\/)(\.|__MACOSX)/.test(p)).sort((a, b) => a.split('/').length - b.split('/').length);
+    for (const p of pages) {
+      const text = await (await files.get(p).blob()).text();
+      if (text.includes('<div class="export-message">')) return { ...parse(text), files, base: p.slice(0, p.lastIndexOf('/') + 1) };
+    }
+    throw new Error('Couldn’t find the learning stories page in there. Choose the zip exactly as Educa sent it, or the whole unzipped folder.');
+  }
+
+  // Width and height from the file's own header, so pages don't jump while photos load.
+  async function dimensions(blob) {
+    const v = new DataView(await blob.slice(0, 262144).arrayBuffer()), n = v.byteLength;
+    try {
+      if (v.getUint32(0) === 0x89504e47) return [v.getUint32(16), v.getUint32(20)];
+      if (v.getUint32(0) === 0x47494638) return [v.getUint16(6, true), v.getUint16(8, true)];
+      if (v.getUint16(0) !== 0xffd8) return null;
+      let turned = false;
+      for (let i = 2; i + 9 < n;) {
+        const mark = v.getUint16(i), len = v.getUint16(i + 2);
+        if (mark === 0xffe1 && v.getUint32(i + 4) === 0x45786966) {
+          const t = i + 10, le = v.getUint16(t) === 0x4949, dir = t + v.getUint32(t + 4, le);
+          for (let k = 0, c = v.getUint16(dir, le); k < c; k++) if (v.getUint16(dir + 2 + k * 12, le) === 0x112) turned = v.getUint16(dir + 10 + k * 12, le) > 4;
+        }
+        if (mark >= 0xffc0 && mark <= 0xffcf && ![0xffc4, 0xffc8, 0xffcc].includes(mark)) {
+          const h = v.getUint16(i + 5), w = v.getUint16(i + 7);
+          return turned ? [h, w] : [w, h];
+        }
+        i += 2 + len;
+      }
+    } catch { /* odd or cut-off file: leave the size out */ }
+    return null;
+  }
+
+  // ---------- pages ----------
+  function page(o, title, body, root, posts = '') {
+    let fonts = '';
+    if (o.fonts) {
+      const fam = [SITE_FONT, ...Object.keys(FONTS).filter(f => new RegExp(`font-family:[^;"]*${f}`).test(posts)).map(f => FONTS[f])];
+      fonts = `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fam.map(f => 'family=' + f).join('&amp;')}&amp;display=swap">\n`;
+    }
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>${esc(title)}</title>
+<link rel="icon" href="${root}assets/icon.svg" type="image/svg+xml">
+${fonts}<link rel="stylesheet" href="${root}assets/style.css">
+</head>
+<body>
+${body}
+<script src="${root}assets/site.js"><\/script>
+</body>
+</html>
+`;
+  }
+
+  function indexPage(o, stories, child) {
+    const months = [];
+    for (const s of stories) {
+      const k = s.date.sort.slice(0, 7);
+      if (months.at(-1)?.k !== k) months.push({ k, y: s.date.y, m: s.date.m, list: [] });
+      months.at(-1).list.push(s);
+    }
+    const count = k => stories.filter(s => s.kind === k).length;
+    const kinds = [['child', `About ${child}`], ['group', 'Group stories'], ['notice', 'Notices']].map(([k, l]) => [k, l, count(k)]).filter(k => k[2]);
+    const button = (k, l, n, on) => `<button type="button" data-show="${k}" aria-pressed="${on}">${esc(l)} <span>${n}</span></button>`;
+    const filters = kinds.length > 1 ? button('all', 'All stories', stories.length, true) + kinds.map(k => button(...k, false)).join('') : '';
+    const years = [...new Set(months.map(m => m.y))];
+    const jump = years.length === 1
+      ? months.map(m => `<a href="#m-${m.k}">${MONTHS[m.m - 1].slice(0, 3)}</a>`)
+      : years.map(y => { const l = months.filter(m => m.y === y); return `<a href="#m-${l[0].k}" data-alt="#m-${l.at(-1).k}">${y}</a>`; });
+    const card = s => {
+      const cover = s.cover ? `<img src="${s.cover}" alt="" loading="lazy" width="560" height="560">` : `<span class="excerpt" aria-hidden="true">${esc(s.text.slice(0, 260))}</span>`;
+      return `<li class="card" data-kind="${s.kind}"><a href="stories/${s.slug}.html"><span class="cover">${cover}${s.kind === 'child' ? `<span class="tag">About ${esc(child)}</span>` : ''}</span>`
+        + `<span class="name">${esc(s.title)}</span><span class="meta">${s.date.d} ${MONTHS[s.date.m - 1].slice(0, 3)} · ${esc(s.by)}${s.photos ? ' · ' + plural(s.photos, 'photo') : ''}</span></a></li>`;
+    };
+    const a = stories.at(-1).date, z = stories[0].date, name = d => MONTHS[d.m - 1];
+    const span = a.y !== z.y ? `${name(a)} ${a.y} to ${name(z)} ${z.y}` : a.m !== z.m ? `${name(a)} to ${name(z)} ${z.y}` : `${name(a)} ${a.y}`;
+    return page(o, o.title, `<header class="top"><div class="wrap">
+<h1>${esc(o.title)}</h1>
+<p>${plural(stories.length, 'story', 'stories')} and ${plural(stories.reduce((n, s) => n + s.photos, 0), 'photo')}${o.place ? ` from ${esc(o.place)}` : ''}, ${span}</p>
+</div></header>
+<div class="tools"><div class="wrap">
+<div class="filters" role="group" aria-label="Show">${filters}</div>
+<button type="button" class="order">Oldest first</button>
+<nav class="jump" aria-label="Jump to ${years.length === 1 ? 'month' : 'year'}">${jump.join('')}</nav>
+</div></div>
+<main class="wrap" id="stories">
+${months.map(m => `<section class="month" id="m-${m.k}"><h2>${MONTHS[m.m - 1]} ${m.y}</h2><ul class="cards">\n${m.list.map(card).join('\n')}\n</ul></section>`).join('\n')}
+</main>`, '');
+  }
+
+  function storyPage(o, s, newer, older) {
+    const link = (t, label, cls) => t ? `<a class="${cls}" href="${t.slug}.html"><span>${label}</span><b>${esc(t.title)}</b></a>` : '';
+    const comments = s.comments.length ? `<section class="comments"><h2>Comments</h2>${s.comments.map(c => `<div class="comment"><p>${esc(c.text)}</p><p class="who">${esc(c.who)}, ${longDate(c.date)}</p></div>`).join('')}</section>` : '';
+    return page(o, `${s.title} · ${o.title}`, `<div class="bar"><div class="wrap narrow"><a href="../index.html">← All stories</a><span>${esc(o.title)}</span></div></div>
+<main class="wrap narrow">
+<header class="head">
+<h1>${esc(s.title)}</h1>
+<p>${longDate(s.date)} by ${esc(s.by)}${s.photos ? ' · ' + plural(s.photos, 'photo') : ''}</p>
+</header>
+<article class="post">
+${s.html}
+</article>
+${comments}
+<nav class="more" aria-label="More stories">${link(older, 'Earlier', 'older')}${link(newer, 'Later', 'newer')}</nav>
+</main>`, '../', s.html);
+  }
+
+  // o: { title, place, fonts, assets: {name: text}, makeCover(blob) -> Blob|null, progress(done, total) }
+  // Returns { entries: [{ path, blob, crc? }], missing: [paths] }
+  async function build(book, chosen, o) {
+    if (!chosen.length) throw new Error('Choose at least one story.');
+    const entries = [], missing = [], stories = chosen.map(s => ({ ...s }));
+    const text = (path, t) => entries.push({ path, blob: new Blob([t]) });
+    const find = src => { let p = book.base + src.replace(/^\.\//, ''); if (!book.files.has(p)) try { p = decodeURIComponent(p); } catch {} return book.files.get(p); };
+    for (const [i, s] of stories.entries()) {
+      let html = '', at = 0, n = 0, extra = 0, photos = 0;
+      const total = s.photos;
+      for (const m of s.body.matchAll(/<img\b[^>]*>|<a\b[^>]*?\shref="([^"]*)"[^>]*>[\s\S]*?<\/a>|<(?:video|audio|source)\b[^>]*?\ssrc="([^"]*)"[^>]*>/gi)) {
+        html += s.body.slice(at, m.index); at = m.index + m[0].length;
+        const isImg = /^<img/i.test(m[0]), src = unesc(isImg ? /\ssrc\s*=\s*"([^"]*)"/i.exec(m[0])?.[1] || '' : m[1] ?? m[2]);
+        if (isImg) n++;
+        if (/^(https?:|mailto:|tel:|#)/i.test(src) || !src) { html += m[0]; if (isImg && src) missing.push(src); continue; }
+        const file = find(src);
+        if (!file) { missing.push(src); html += isImg ? '<span class="gone">Photo missing from the export</span>' : m[0].replace(/<[^>]+>/g, ''); continue; }
+        const blob = await file.blob();
+        if (isImg) {
+          photos++;
+          const path = `photos/${s.slug}/${pad(n)}.${ext(src)}`, size = await dimensions(blob);
+          entries.push({ path, blob, crc: file.crc });
+          if (!s.cover) { const c = await o.makeCover(blob); s.cover = c ? `covers/${s.slug}.jpg` : path; if (c) entries.push({ path: s.cover, blob: c }); }
+          const width = /style="[^"]*?(?<![-\w])width:\s*([\d.]+%)/i.exec(m[0])?.[1] || '46%';
+          html += `<a class="photo" style="width:${width}" href="../${path}"><img src="../${path}"${size ? ` width="${size[0]}" height="${size[1]}"` : ''} loading="lazy" alt="Photo ${n} of ${total}"></a>`;
+        } else {
+          const path = `files/${s.slug}${extra++ ? '-' + extra : ''}.${ext(src)}`;
+          entries.push({ path, blob, crc: file.crc });
+          html += m[1] !== undefined ? `<a class="file" href="../${path}">Open attachment (${ext(src).toUpperCase()})</a>` : m[0].replace(m[2], '../' + path);
+        }
+      }
+      s.html = (html + s.body.slice(at)).trim();
+      s.photos = photos;
+      s.text = plain(s.html.replace(/<a class="(?:photo|file)"[\s\S]*?<\/a>/g, ''));
+      o.progress?.(i + 1, stories.length);
+    }
+    stories.forEach((s, i) => text(`stories/${s.slug}.html`, storyPage(o, s, stories[i - 1], stories[i + 1])));
+    text('index.html', indexPage(o, stories, book.first));
+    text('robots.txt', 'User-agent: *\nDisallow: /\n');
+    for (const [name, t] of Object.entries(o.assets)) text(`assets/${name}`, t);
+    return { entries, missing };
+  }
+
+  // ---------- zip ----------
+  const LIMIT = 0xffffffff;
+  async function readZip(file) {
+    const tail = new DataView(await file.slice(Math.max(0, file.size - 65557)).arrayBuffer());
+    let e = tail.byteLength - 22;
+    while (e >= 0 && tail.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('That file isn’t a zip, or it didn’t finish downloading.');
+    const count = tail.getUint16(e + 10, true), size = tail.getUint32(e + 12, true), start = tail.getUint32(e + 16, true);
+    if (count === 0xffff || start === LIMIT) throw new Error('This zip is too big to read directly. Unzip it first, then choose the folder.');
+    const dir = new DataView(await file.slice(start, start + size).arrayBuffer()), files = new Map();
+    for (let i = 0, p = 0; i < count; i++) {
+      if (dir.getUint32(p, true) !== 0x02014b50) throw new Error('This zip is damaged. Try downloading it again.');
+      const method = dir.getUint16(p + 10, true), crc = dir.getUint32(p + 16, true), packed = dir.getUint32(p + 20, true);
+      const nl = dir.getUint16(p + 28, true), skip = dir.getUint16(p + 30, true) + dir.getUint16(p + 32, true), off = dir.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(new Uint8Array(dir.buffer, dir.byteOffset + p + 46, nl));
+      p += 46 + nl + skip;
+      if (name.endsWith('/')) continue;
+      files.set(name, { crc, async blob() {
+        const h = new DataView(await file.slice(off, off + 30).arrayBuffer());
+        const from = off + 30 + h.getUint16(26, true) + h.getUint16(28, true), data = file.slice(from, from + packed);
+        if (method === 0) return data;
+        if (method !== 8) throw new Error(`Can’t unpack ${name}. Unzip the export first, then choose the folder.`);
+        return new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+      } });
+    }
+    return files;
+  }
+
+  const TABLE = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
+  async function crc32(blob) {
+    let c = 0xffffffff;
+    for (const b of new Uint8Array(await blob.arrayBuffer())) c = TABLE[(c ^ b) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  // Photos are already compressed, so everything is stored as is.
+  async function writeZip(entries, folder) {
+    const out = [], dir = []; let at = 0;
+    const now = new Date(), time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1, date = now.getFullYear() - 1980 << 9 | now.getMonth() + 1 << 5 | now.getDate();
+    for (const e of entries) {
+      const name = new TextEncoder().encode(`${folder}/${e.path}`), crc = e.crc ?? await crc32(e.blob), size = e.blob.size;
+      const head = (sig, central) => {
+        const v = new DataView(new ArrayBuffer(central ? 46 : 30)); let p = 0;
+        const w2 = x => { v.setUint16(p, x, true); p += 2; }, w4 = x => { v.setUint32(p, x, true); p += 4; };
+        w4(sig); if (central) w2(20); w2(20); w2(0x800); w2(0); w2(time); w2(date); w4(crc); w4(size); w4(size); w2(name.length); w2(0);
+        if (central) { w2(0); w2(0); w2(0); w4(0); w4(at); }
+        return v;
+      };
+      dir.push(head(0x02014b50, true), name); out.push(head(0x04034b50, false), name, e.blob);
+      at += 30 + name.length + size;
+      if (at > LIMIT) throw new Error('The site would be over 4 GB. Choose fewer stories and make it in two goes.');
+    }
+    const d = new Blob(dir), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+    end.setUint32(12, d.size, true); end.setUint32(16, at, true);
+    return new Blob([...out, d, end], { type: 'application/zip' });
+  }
+
+  return { parse, open, build, readZip, writeZip, dimensions, slugify, possessive, plural };
+})();
+if (typeof module !== 'undefined') module.exports = Builder;
+</script>
+<script>const ASSETS = {"style.css":":root{\n  --page:#e8f1f2; --surface:#fff; --ink:#1d2f35; --soft:#506469; --line:#c9d9dc;\n  --teal:#0b6b7f; --teal-dark:#084f5e; --sun:#ffd35c;\n  --ui:\"Bricolage Grotesque\",system-ui,-apple-system,\"Segoe UI\",sans-serif;\n}\n*{box-sizing:border-box}\nhtml{scroll-behavior:smooth;-webkit-text-size-adjust:100%}\n@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}\nbody{margin:0;background:var(--page);color:var(--ink);font:400 16px/1.5 var(--ui)}\na{color:var(--teal)}\n:focus-visible{outline:3px solid var(--sun);outline-offset:2px;box-shadow:0 0 0 2px var(--ink)}\n.wrap{max-width:1180px;margin:0 auto;padding-inline:20px}\n.narrow{max-width:980px}\nh1,h2{text-wrap:balance}\n\n/* Main page */\n.top{background:var(--teal);color:#fff;padding:44px 0 36px}\n.top h1{font-size:clamp(32px,6vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px}\n.top p{margin:0;font-size:18px}\n.tools{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}\n.tools .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-block:10px}\n.filters{display:flex;flex-wrap:wrap;gap:6px}\n.tools button{font:600 15px/1 var(--ui);color:var(--ink);background:none;border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 12px;cursor:pointer}\n.tools button:hover{border-color:var(--teal)}\n.tools button span{font-weight:400;color:var(--soft);margin-left:3px}\n.tools button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}\n.tools button[aria-pressed=true] span{color:#fff}\n.jump{display:flex;margin-left:-8px;overflow-x:auto}\n.jump a{padding:8px;font-size:15px;text-decoration:none}\n.jump a:hover{text-decoration:underline}\n.month{padding-top:36px;scroll-margin-top:100px}\n.month:last-child{padding-bottom:64px}\n.month h2{font-size:28px;line-height:1.2;letter-spacing:-.01em;margin:0 0 14px}\n.cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:28px 20px}\n.card a{display:block;color:inherit;text-decoration:none}\n.cover{display:block;position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--surface)}\n.cover img{display:block;width:100%;height:100%;object-fit:cover}\n.excerpt{display:block;height:100%;padding:18px;color:var(--soft);font-size:18px;overflow:hidden;-webkit-mask:linear-gradient(#000 55%,transparent 95%);mask:linear-gradient(#000 55%,transparent 95%)}\n.tag{position:absolute;left:10px;top:10px;background:var(--sun);color:var(--ink);font-weight:600;font-size:14px;line-height:1;padding:7px 9px;border-radius:6px}\n.name{display:block;font-weight:600;font-size:18px;line-height:1.25;margin-top:10px;overflow-wrap:anywhere}\n.card a:hover .name{color:var(--teal);text-decoration:underline}\n.meta{display:block;color:var(--soft);font-size:15px;margin-top:3px}\n/* A filtered list runs together, since most months would hold one or two stories */\n.flat{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:28px 20px;padding-block:32px 64px}\n.flat .month,.flat .cards{display:contents}\n.flat .month h2{display:none}\n[hidden]{display:none!important}\n\n/* Story pages */\n.bar{background:var(--teal);color:#fff}\n.bar .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:52px}\n.bar a{color:#fff;font-weight:600;text-decoration:none;padding:10px 0}\n.bar a:hover{text-decoration:underline}\n.head{padding:36px 0 22px}\n.head h1{font-size:clamp(28px,5vw,42px);line-height:1.1;letter-spacing:-.015em;margin:0 0 8px;overflow-wrap:anywhere}\n.head p{margin:0;color:var(--soft);font-size:17px}\n\n/* The post itself: same base as the export (Arial on white), so the teachers' styling shows as they set it */\n.post{background:#fff;color:#342e37;border-radius:12px;padding:20px;font:400 16px/normal Arial,Helvetica,sans-serif;overflow-wrap:break-word}\n.post::after{content:\"\";display:block;clear:both}\n.photo{display:inline-block;vertical-align:top;margin:1.4%;border-radius:4px;overflow:hidden;cursor:zoom-in}\n.photo img{display:block;width:100%;height:auto;background:var(--page)}\n.file{display:inline-block;margin-top:12px;background:var(--teal);color:#fff;font:600 16px/1 var(--ui);padding:14px 16px;border-radius:8px;text-decoration:none}\n.file:hover{background:var(--teal-dark)}\n.comments{background:var(--surface);border-radius:12px;padding:20px;margin-top:16px}\n.comments h2{font-size:20px;margin:0 0 10px}\n.comment p{margin:0}\n.comment .who{color:var(--soft);font-size:15px;margin-top:4px}\n.more{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:28px 0 56px}\n.more a{text-decoration:none;color:var(--ink);padding:14px 0;border-top:2px solid var(--teal);overflow-wrap:anywhere}\n.more a:hover b{color:var(--teal);text-decoration:underline}\n.more span{display:block;color:var(--soft);font-size:15px}\n.more b{font-weight:600}\n.newer{grid-column:2;text-align:right}\n\n/* Photo viewer */\n.viewer{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#0d1a1e;color:#fff;touch-action:pan-y pinch-zoom}\n.viewer[open]{display:grid;grid-template-rows:auto 1fr}\n.viewer header{display:flex;align-items:center;gap:8px;padding:8px 12px}\n.viewer header span{margin-right:auto}\n.viewer button,.viewer header a{font:600 16px/1 var(--ui);color:#fff;background:none;border:0;border-radius:8px;padding:14px;cursor:pointer;text-decoration:none}\n.viewer button:hover,.viewer header a:hover{background:#24383e}\n.stage{display:grid;grid-template-columns:auto 1fr auto;align-items:center;min-height:0}\n.stage img{width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}\n.stage button{font-size:28px;padding:24px 14px}\n@media (max-width:640px){\n  .cards,.flat{grid-template-columns:1fr 1fr;gap:22px 12px}\n  .wrap{padding-inline:14px}\n  .top{padding:30px 0 26px}\n  .tools{position:static}\n  .jump{width:100%}\n  .name{font-size:16px}.excerpt{font-size:15px;padding:12px}\n  .month{scroll-margin-top:0}\n  .bar span{display:none}\n  .post{padding:12px;border-radius:0;margin-inline:-14px}\n  .stage{grid-template-columns:1fr 1fr;grid-template-rows:1fr auto}\n  .stage img{grid-column:1/-1;grid-row:1}\n}\n@media print{.bar,.more,.viewer{display:none}body{background:#fff}.photo{break-inside:avoid}}\n.gone{display:inline-block;padding:12px;margin:1.4%;background:var(--page);border-radius:4px;color:var(--soft)}\n","site.js":"// Main page: filter by kind, flip the order. The choice is kept in the address so Back returns to it.\nconst list = document.getElementById('stories');\nif (list) {\n  const buttons = [...document.querySelectorAll('[data-show]')], order = document.querySelector('.order');\n  const jump = document.querySelector('.jump');\n  const q = new URLSearchParams(location.search);\n  let show = buttons.some(b => b.dataset.show === q.get('show')) ? q.get('show') : 'all', oldest = false;\n  const flip = el => el.append(...[...el.children].reverse());\n  const turn = () => {\n    oldest = !oldest;\n    flip(list); flip(jump); list.querySelectorAll('.cards').forEach(flip);\n    // Year links point at whichever end of the year now comes first.\n    jump.querySelectorAll('[data-alt]').forEach(l => { const h = l.getAttribute('href'); l.setAttribute('href', l.dataset.alt); l.dataset.alt = h; });\n    order.textContent = oldest ? 'Newest first' : 'Oldest first';\n  };\n  const apply = () => {\n    buttons.forEach(b => b.setAttribute('aria-pressed', b.dataset.show === show));\n    list.classList.toggle('flat', show !== 'all');\n    jump.hidden = show !== 'all';\n    list.querySelectorAll('.month').forEach(m => {\n      let any = false;\n      m.querySelectorAll('.card').forEach(c => { c.hidden = show !== 'all' && c.dataset.kind !== show; any ||= !c.hidden; });\n      m.hidden = !any;\n    });\n  };\n  const save = () => {\n    const p = new URLSearchParams();\n    if (show !== 'all') p.set('show', show);\n    if (oldest) p.set('order', 'oldest');\n    try { history.replaceState(null, '', location.pathname + (p.size ? '?' + p : '')); } catch {}\n  };\n  buttons.forEach(b => b.onclick = () => { show = b.dataset.show; apply(); save(); });\n  order.onclick = () => { turn(); save(); };\n  if (q.get('order') === 'oldest') turn();\n  apply();\n}\n\n// Story pages: open photos full screen. Without JavaScript the links simply open the photo.\nconst photos = [...document.querySelectorAll('.photo')];\nif (photos.length) {\n  const v = document.createElement('dialog');\n  v.className = 'viewer'; v.setAttribute('aria-label', 'Photo viewer');\n  v.innerHTML = `<header><span aria-live=\"polite\"></span><a download>Download</a><button type=\"button\" class=\"close\">Close</button></header>\n    <div class=\"stage\"><button type=\"button\" class=\"prev\" aria-label=\"Previous photo\">←</button><img alt=\"\"><button type=\"button\" class=\"next\" aria-label=\"Next photo\">→</button></div>`;\n  document.body.append(v);\n  const $ = s => v.querySelector(s), img = $('img');\n  let at = 0, x = null;\n  const go = n => {\n    at = (n + photos.length) % photos.length;\n    img.src = photos[at].href; img.alt = $('span').textContent = `Photo ${at + 1} of ${photos.length}`;\n    $('a').href = photos[at].href;\n    new Image().src = photos[(at + 1) % photos.length].href;\n  };\n  photos.forEach((p, i) => p.onclick = e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); go(i); v.showModal(); });\n  $('.prev').hidden = $('.next').hidden = photos.length < 2;\n  $('.prev').onclick = () => go(at - 1); $('.next').onclick = () => go(at + 1); $('.close').onclick = () => v.close();\n  v.onkeydown = e => { if (e.key === 'ArrowLeft') go(at - 1); if (e.key === 'ArrowRight') go(at + 1); };\n  v.onclose = () => { photos[at].scrollIntoView({ block: 'nearest', behavior: 'instant' }); photos[at].focus({ preventScroll: true }); };\n  v.onpointerdown = e => x = e.isPrimary && e.pointerType === 'touch' ? e.clientX : null;\n  v.onpointerup = e => { if (x !== null && Math.abs(e.clientX - x) > 50) go(at + (e.clientX < x ? 1 : -1)); x = null; };\n}\n","icon.svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\"><rect width=\"32\" height=\"32\" rx=\"7\" fill=\"#0b6b7f\"/><path d=\"M11 25V8h11v4h-6.500v3.500H21v4h-5.500V25z\" fill=\"#ffd35c\"/></svg>\n"};</script>
+<script>const $ = id => document.getElementById(id);
+let book = null, url = null;
+
+const say = (text, bad) => { $('status').textContent = text; $('status').className = bad ? 'error' : 'soft'; if (bad) $('status').scrollIntoView({ block: 'center' }); };
+
+async function load(getFiles) {
+  $('options').hidden = $('done').hidden = true;
+  say('Reading the export…');
+  try {
+    book = await Builder.open(await getFiles());
+    $('title').value = book.first ? `${Builder.possessive(book.first)} learning stories` : 'Learning stories';
+    $('list').replaceChildren(...book.stories.map((s, i) => {
+      const li = document.createElement('li'), label = document.createElement('label'), box = document.createElement('input'), text = document.createElement('span'), name = document.createElement('b'), meta = document.createElement('small');
+      box.type = 'checkbox'; box.checked = true; box.value = i; box.dataset.kind = s.kind;
+      name.textContent = s.title;
+      const date = new Date(s.date.y, s.date.m - 1, s.date.d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      meta.textContent = [date, s.by, s.photos ? Builder.plural(s.photos, 'photo') : 'no photos', s.kind === 'notice' && 'notice'].filter(Boolean).join(' · ');
+      text.append(name, meta); label.append(box, text); li.append(label);
+      return li;
+    }));
+    $('notices').hidden = !book.stories.some(s => s.kind === 'notice');
+    $('options').hidden = false;
+    count();
+  } catch (e) { say(e.message, true); }
+}
+
+const boxes = () => [...$('list').querySelectorAll('input')];
+function count() {
+  const on = boxes().filter(b => b.checked), photos = on.reduce((n, b) => n + book.stories[b.value].photos, 0);
+  say(`${on.length} of ${Builder.plural(book.stories.length, 'story', 'stories')} chosen, with ${Builder.plural(photos, 'photo')}.`);
+  $('make').disabled = !on.length;
+}
+const tick = f => { boxes().forEach(b => { b.checked = f(b); }); count(); };
+$('all').onclick = () => tick(() => true);
+$('none').onclick = () => tick(() => false);
+$('notices').onclick = () => tick(b => b.checked && b.dataset.kind !== 'notice');
+$('list').onchange = count;
+
+const fromFolder = list => new Map([...list].map(f => [f.webkitRelativePath || f.name, { blob: async () => f }]));
+$('zip').onchange = e => { const f = e.target.files[0]; if (f) load(() => Builder.readZip(f)); e.target.value = ''; };
+$('folder').onchange = e => { const l = [...e.target.files]; if (l.length) load(async () => fromFolder(l)); e.target.value = ''; };
+for (const t of ['dragover', 'dragleave', 'drop']) addEventListener(t, e => { e.preventDefault(); $('drop').classList.toggle('over', t === 'dragover'); });
+addEventListener('drop', e => {
+  const f = e.dataTransfer.files[0];
+  if (!f) return;
+  if (!/\.zip$/i.test(f.name)) return say('To use a folder, press “Choose a folder” instead of dropping it.', true);
+  load(() => Builder.readZip(f));
+});
+
+async function makeCover(blob) {
+  try {
+    const img = await createImageBitmap(blob), side = Math.min(img.width, img.height), out = Math.min(560, side);
+    const c = document.createElement('canvas'); c.width = c.height = out;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, out, out);
+    g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, out, out); img.close();
+    return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+  } catch { return null; }
+}
+
+$('options').onsubmit = async e => {
+  e.preventDefault();
+  const chosen = boxes().filter(b => b.checked).map(b => book.stories[b.value]), bar = $('bar'), title = $('title').value.trim() || 'Learning stories';
+  $('make').disabled = true; $('done').hidden = true; bar.hidden = false; bar.value = 0; bar.max = chosen.length + 1;
+  say('Making the website…');
+  try {
+    const { entries, missing } = await Builder.build(book, chosen, { title, place: $('place').value.trim(), fonts: $('fonts').checked, assets: ASSETS, makeCover, progress: n => { bar.value = n; } });
+    const folder = Builder.slugify(title) || 'learning-stories', zip = await Builder.writeZip(entries, folder);
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(zip);
+    $('save').href = url; $('save').download = `${folder}.zip`; $('save').textContent = `Save ${folder}.zip (${Math.max(1, Math.round(zip.size / 1e6))} MB)`;
+    const photos = entries.filter(x => x.path.startsWith('photos/')).length;
+    $('summary').textContent = `${Builder.plural(chosen.length, 'story', 'stories')} and ${Builder.plural(photos, 'photo')}.` + (missing.length ? ` ${Builder.plural(missing.length, 'photo or file', 'photos or files')} couldn’t be found in the export.` : '');
+    say(''); $('done').hidden = false; $('done').focus();
+  } catch (err) { say(err.message, true); }
+  bar.hidden = true; $('make').disabled = false;
+};
+</script>
+</body>
+</html>

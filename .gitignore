@@ -1,0 +1,6 @@
+.DS_Store
+# Exports and finished sites hold children's photos. Never commit them.
+*.zip
+sites/
+site/
+!src/site/

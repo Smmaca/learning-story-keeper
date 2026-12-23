@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning Story Keeper</title>
+<style>
+:root{--page:#e8f1f2;--surface:#fff;--ink:#1d2f35;--soft:#506469;--line:#c9d9dc;--teal:#0b6b7f;--teal-dark:#084f5e;--sun:#ffd35c;--bad:#a3281c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:48px 20px 80px}
+h1{font-size:clamp(30px,5vw,42px);line-height:1.1;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font-size:24px;line-height:1.2;margin:40px 0 12px}
+p{margin:0 0 14px;max-width:62ch}
+.soft{color:var(--soft)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.pick{background:var(--surface);border:2px dashed var(--teal);border-radius:12px;padding:28px;margin:28px 0 14px}
+.pick.over{background:#fff8e2}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,label.button{font-family:inherit;font-size:17px;font-weight:600;line-height:1.2;border-radius:8px;border:1px solid var(--teal);background:none;color:var(--teal-dark);padding:12px 16px;cursor:pointer;min-height:44px}
+.main{background:var(--teal)!important;color:#fff!important}
+.main:hover{background:var(--teal-dark)!important}
+button:disabled{opacity:.55;cursor:default}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+input[type=file]:focus-visible+label{outline:3px solid var(--ink);outline-offset:2px}
+.field{display:block;margin-bottom:14px;font-weight:600}
+.field input{display:block;width:100%;font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--soft);border-radius:8px;margin-top:4px;background:#fff;color:inherit}
+.stories{list-style:none;margin:12px 0 0;padding:0;background:var(--surface);border-radius:12px;max-height:460px;overflow:auto;border:1px solid var(--line)}
+.stories label,.check{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.stories label{padding:10px 14px;border-bottom:1px solid var(--line)}
+.stories li:last-child label{border:0}
+input[type=checkbox]{width:20px;height:20px;margin:3px 0 0;accent-color:var(--teal);flex:none}
+.stories b{display:block;font-weight:600;overflow-wrap:anywhere}
+.stories small{color:var(--soft);font-size:15px}
+.small button{padding:8px 12px;font-size:15px;min-height:40px}
+.go{margin-top:28px}
+.error{color:var(--bad);font-weight:600}
+progress{width:100%;height:14px;accent-color:var(--teal);margin-top:14px}
+.done{background:var(--surface);border-radius:12px;padding:22px;margin-top:24px}
+.done h2{margin-top:0}
+.done p:last-child{margin:0}
+[hidden]{display:none!important}
+.done a{display:inline-block;background:var(--teal);color:#fff;font-weight:600;text-decoration:none;padding:14px 18px;border-radius:8px}
+.done a:hover{background:var(--teal-dark)}
+</style>
+</head>
+<body>
+<main>
+<h1>Turn an Educa export into a website</h1>
+<p>Get a page for every learning story and a main page to browse them, to open on your computer or put on your own website.</p>
+<p class="soft">Everything happens on this computer. Your photos and stories aren’t uploaded anywhere.</p>
+
+<div class="pick" id="drop">
+<p>Choose the zip file Educa gave you, or drop it here. If your computer has already unzipped it, choose the folder instead.</p>
+<div class="row">
+<input type="file" id="zip" accept=".zip,application/zip"><label class="button main" for="zip">Choose the zip</label>
+<input type="file" id="folder" webkitdirectory><label class="button" for="folder">Choose a folder</label>
+</div>
+</div>
+<p id="status" role="status"></p>
+
+<form id="options" hidden>
+<h2>Name the site</h2>
+<label class="field">Title<input id="title" required maxlength="100"></label>
+<label class="field">Daycare or kindergarten (optional)<input id="place" maxlength="100"></label>
+<label class="check"><input type="checkbox" id="fonts" checked><span>Show the teachers’ own fonts<br><small class="soft">The pages load them from Google Fonts. Without this, posts use a plain font.</small></span></label>
+
+<h2>Choose the stories</h2>
+<div class="row small">
+<button type="button" id="all">Tick all</button>
+<button type="button" id="notices">Untick notices</button>
+<button type="button" id="none">Untick all</button>
+</div>
+<ul class="stories" id="list"></ul>
+<p class="go"><button class="main" id="make">Make the website</button></p>
+<progress id="bar" hidden></progress>
+</form>
+
+<section class="done" id="done" hidden tabindex="-1">
+<h2>Your website is ready</h2>
+<p id="summary"></p>
+<p><a class="button" id="save"></a></p>
+<p>Unzip it, then open <b>index.html</b> inside the folder.</p>
+<p>The photos probably show other people’s children too. If you put the site online, keep it behind a password.</p>
+</section>
+</main>
+<script>/*BUILDER*/</script>
+<script>const ASSETS = /*ASSETS*/;</script>
+<script>/*APP*/</script>
+</body>
+</html>

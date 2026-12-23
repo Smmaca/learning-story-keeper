@@ -1,0 +1,100 @@
+:root{
+  --page:#e8f1f2; --surface:#fff; --ink:#1d2f35; --soft:#506469; --line:#c9d9dc;
+  --teal:#0b6b7f; --teal-dark:#084f5e; --sun:#ffd35c;
+  --ui:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--page);color:var(--ink);font:400 16px/1.5 var(--ui)}
+a{color:var(--teal)}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px;box-shadow:0 0 0 2px var(--ink)}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:20px}
+.narrow{max-width:980px}
+h1,h2{text-wrap:balance}
+
+/* Main page */
+.top{background:var(--teal);color:#fff;padding:44px 0 36px}
+.top h1{font-size:clamp(32px,6vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px}
+.top p{margin:0;font-size:18px}
+.tools{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+.tools .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-block:10px}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.tools button{font:600 15px/1 var(--ui);color:var(--ink);background:none;border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 12px;cursor:pointer}
+.tools button:hover{border-color:var(--teal)}
+.tools button span{font-weight:400;color:var(--soft);margin-left:3px}
+.tools button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.tools button[aria-pressed=true] span{color:#fff}
+.jump{display:flex;margin-left:-8px;overflow-x:auto}
+.jump a{padding:8px;font-size:15px;text-decoration:none}
+.jump a:hover{text-decoration:underline}
+.month{padding-top:36px;scroll-margin-top:100px}
+.month:last-child{padding-bottom:64px}
+.month h2{font-size:28px;line-height:1.2;letter-spacing:-.01em;margin:0 0 14px}
+.cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:28px 20px}
+.card a{display:block;color:inherit;text-decoration:none}
+.cover{display:block;position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--surface)}
+.cover img{display:block;width:100%;height:100%;object-fit:cover}
+.excerpt{display:block;height:100%;padding:18px;color:var(--soft);font-size:18px;overflow:hidden;-webkit-mask:linear-gradient(#000 55%,transparent 95%);mask:linear-gradient(#000 55%,transparent 95%)}
+.tag{position:absolute;left:10px;top:10px;background:var(--sun);color:var(--ink);font-weight:600;font-size:14px;line-height:1;padding:7px 9px;border-radius:6px}
+.name{display:block;font-weight:600;font-size:18px;line-height:1.25;margin-top:10px;overflow-wrap:anywhere}
+.card a:hover .name{color:var(--teal);text-decoration:underline}
+.meta{display:block;color:var(--soft);font-size:15px;margin-top:3px}
+/* A filtered list runs together, since most months would hold one or two stories */
+.flat{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:28px 20px;padding-block:32px 64px}
+.flat .month,.flat .cards{display:contents}
+.flat .month h2{display:none}
+[hidden]{display:none!important}
+
+/* Story pages */
+.bar{background:var(--teal);color:#fff}
+.bar .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:52px}
+.bar a{color:#fff;font-weight:600;text-decoration:none;padding:10px 0}
+.bar a:hover{text-decoration:underline}
+.head{padding:36px 0 22px}
+.head h1{font-size:clamp(28px,5vw,42px);line-height:1.1;letter-spacing:-.015em;margin:0 0 8px;overflow-wrap:anywhere}
+.head p{margin:0;color:var(--soft);font-size:17px}
+
+/* The post itself: same base as the export (Arial on white), so the teachers' styling shows as they set it */
+.post{background:#fff;color:#342e37;border-radius:12px;padding:20px;font:400 16px/normal Arial,Helvetica,sans-serif;overflow-wrap:break-word}
+.post::after{content:"";display:block;clear:both}
+.photo{display:inline-block;vertical-align:top;margin:1.4%;border-radius:4px;overflow:hidden;cursor:zoom-in}
+.photo img{display:block;width:100%;height:auto;background:var(--page)}
+.file{display:inline-block;margin-top:12px;background:var(--teal);color:#fff;font:600 16px/1 var(--ui);padding:14px 16px;border-radius:8px;text-decoration:none}
+.file:hover{background:var(--teal-dark)}
+.comments{background:var(--surface);border-radius:12px;padding:20px;margin-top:16px}
+.comments h2{font-size:20px;margin:0 0 10px}
+.comment p{margin:0}
+.comment .who{color:var(--soft);font-size:15px;margin-top:4px}
+.more{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:28px 0 56px}
+.more a{text-decoration:none;color:var(--ink);padding:14px 0;border-top:2px solid var(--teal);overflow-wrap:anywhere}
+.more a:hover b{color:var(--teal);text-decoration:underline}
+.more span{display:block;color:var(--soft);font-size:15px}
+.more b{font-weight:600}
+.newer{grid-column:2;text-align:right}
+
+/* Photo viewer */
+.viewer{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#0d1a1e;color:#fff;touch-action:pan-y pinch-zoom}
+.viewer[open]{display:grid;grid-template-rows:auto 1fr}
+.viewer header{display:flex;align-items:center;gap:8px;padding:8px 12px}
+.viewer header span{margin-right:auto}
+.viewer button,.viewer header a{font:600 16px/1 var(--ui);color:#fff;background:none;border:0;border-radius:8px;padding:14px;cursor:pointer;text-decoration:none}
+.viewer button:hover,.viewer header a:hover{background:#24383e}
+.stage{display:grid;grid-template-columns:auto 1fr auto;align-items:center;min-height:0}
+.stage img{width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}
+.stage button{font-size:28px;padding:24px 14px}
+@media (max-width:640px){
+  .cards,.flat{grid-template-columns:1fr 1fr;gap:22px 12px}
+  .wrap{padding-inline:14px}
+  .top{padding:30px 0 26px}
+  .tools{position:static}
+  .jump{width:100%}
+  .name{font-size:16px}.excerpt{font-size:15px;padding:12px}
+  .month{scroll-margin-top:0}
+  .bar span{display:none}
+  .post{padding:12px;border-radius:0;margin-inline:-14px}
+  .stage{grid-template-columns:1fr 1fr;grid-template-rows:1fr auto}
+  .stage img{grid-column:1/-1;grid-row:1}
+}
+@media print{.bar,.more,.viewer{display:none}body{background:#fff}.photo{break-inside:avoid}}
+.gone{display:inline-block;padding:12px;margin:1.4%;background:var(--page);border-radius:4px;color:var(--soft)}
