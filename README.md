@@ -5,6 +5,29 @@ your computer or host yourself: a main page to browse the stories, and a page fo
 
 Not made by or connected with Educa.
 
+## Get your export from Educa
+You need to be set up in Educa as the child's Mother, Father or Parent. **Do this before your child
+leaves, or within 3 months of their profile being archived.** After that the download is gone.
+
+1. Sign in to Educa, open your child's profile and choose **Profile** (on a phone, tap their picture).
+2. Choose **Download Profile**: in the left sidebar on a computer, or at the bottom of the page on a
+   phone. Then choose **Okay**. Some screens may call it **Download Portfolio**.
+3. Wait for the email "Your Child Profile Download is Ready". It can take several hours, or until the
+   next day, if there are lots of photos. Check your spam folder too.
+4. Open the link in the email soon, as it expires within a day or less, and save the zip file. If it
+   has expired, choose **Download Profile** again to get a new one.
+
+You don't need to unzip it.
+
+- **No download option?** Ask your daycare or kindergarten to check that you're set up as Mother, Father or Parent.
+- **No email?** Contact [Educa Support](https://help.geteduca.com/en/articles/446575-how-to-contact-educa-support).
+- **Plans and forms aren't included.** Save those from Educa separately.
+- **The paid archive won't work here.** Educa may later offer to sell you a "Portfolio Archive". That one
+  is made of PDFs, which this tool can't read.
+
+These steps come from [Educa's own guide](https://help.geteduca.com/en/articles/1072696-download-save-a-child-s-profile-and-stories),
+checked in December 2026. If Educa has changed since, follow theirs.
+
 ## Use it
 1. [Download `learning-story-keeper.html`](https://github.com/Smmaca/learning-story-keeper/releases/latest/download/learning-story-keeper.html) and open it in an up-to-date Chrome, Edge, Firefox or Safari.
 2. Choose the zip Educa gave you (or the folder, if your computer unzipped it).
